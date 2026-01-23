@@ -99,11 +99,46 @@ class EmojiTableViewController: UITableViewController {
 
         // Uncomment the following line to display an Edit button in the navigation bar for this view controller.
         self.navigationItem.rightBarButtonItem = self.editButtonItem
+
+        tableView.rowHeight = UITableView.automaticDimension
+        tableView.estimatedRowHeight = 44.0
     }
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         tableView.reloadData()
+    }
+
+    @IBSegueAction func addEditEmoji(_ coder: NSCoder, sender: Any?)
+        -> AddEditEmojiTableViewController?
+    {
+        if let cell = sender as? UITableViewCell,
+            let indexPath = tableView.indexPath(for: cell)
+        {
+            let emojiToEdit = emojis[indexPath.row]
+            return AddEditEmojiTableViewController(
+                coder: coder,
+                emoji: emojiToEdit
+            )
+        }
+        return AddEditEmojiTableViewController(coder: coder, emoji: nil)
+    }
+
+    @IBAction func unwindToEmojiTableView(segue: UIStoryboardSegue) {
+        guard segue.identifier == "saveUnwind",
+            let sourceViewController = segue.source
+                as? AddEditEmojiTableViewController,
+            let emoji = sourceViewController.emoji
+        else { return }
+
+        if let selectedIndexPath = tableView.indexPathForSelectedRow {
+            emojis[selectedIndexPath.row] = emoji
+            tableView.reloadRows(at: [selectedIndexPath], with: .none)
+        } else {
+            let newIndexPath = IndexPath(row: emojis.count, section: 0)
+            emojis.append(emoji)
+            tableView.insertRows(at: [newIndexPath], with: .automatic)
+        }
     }
 
     // MARK: - Table view data source
@@ -123,29 +158,27 @@ class EmojiTableViewController: UITableViewController {
         _ tableView: UITableView,
         cellForRowAt indexPath: IndexPath
     ) -> UITableViewCell {
-        let cell = tableView.dequeueReusableCell(
-            withIdentifier: "EmojiCell",
-            for: indexPath
-        )
+        let cell =
+            tableView.dequeueReusableCell(
+                withIdentifier: "EmojiCell",
+                for: indexPath
+            ) as! EmojiTableViewCell
 
         let emoji = emojis[indexPath.row]
 
-        var content = cell.defaultContentConfiguration()
-        content.text = "\(emoji.symbol) - \(emoji.name)"
-        content.secondaryText = emoji.description
-        cell.contentConfiguration = content
+        cell.update(with: emoji)
         cell.showsReorderControl = true
 
         return cell
     }
 
-    override func tableView(
-        _ tableView: UITableView,
-        didSelectRowAt indexPath: IndexPath
-    ) {
-        let emoji = emojis[indexPath.row]
-        print("\(emoji.symbol) \(indexPath)")
-    }
+    //    override func tableView(
+    //        _ tableView: UITableView,
+    //        didSelectRowAt indexPath: IndexPath
+    //    ) {
+    //        let emoji = emojis[indexPath.row]
+    //        print("\(emoji.symbol) \(indexPath)")
+    //    }
 
     /*
     // Override to support conditional editing of the table view.
@@ -155,17 +188,20 @@ class EmojiTableViewController: UITableViewController {
     }
     */
 
-    /*
     // Override to support editing the table view.
-    override func tableView(_ tableView: UITableView, commit editingStyle: UITableViewCell.EditingStyle, forRowAt indexPath: IndexPath) {
+    override func tableView(
+        _ tableView: UITableView,
+        commit editingStyle: UITableViewCell.EditingStyle,
+        forRowAt indexPath: IndexPath
+    ) {
         if editingStyle == .delete {
             // Delete the row from the data source
-            tableView.deleteRows(at: [indexPath], with: .fade)
+            emojis.remove(at: indexPath.row)
+            tableView.deleteRows(at: [indexPath], with: .automatic)
         } else if editingStyle == .insert {
             // Create a new instance of the appropriate class, insert it into the array, and add a new row to the table view
         }
     }
-    */
 
     // Override to support rearranging the table view.
     override func tableView(
@@ -182,7 +218,7 @@ class EmojiTableViewController: UITableViewController {
         _ tableView: UITableView,
         editingStyleForRowAt indexPath: IndexPath
     ) -> UITableViewCell.EditingStyle {
-        return .none
+        return .delete
     }
 
     /*
